@@ -6,7 +6,7 @@
 - **Use Case**: Turn verified research findings into reader-facing Chinese analytical articles or public reports
 - **Prerequisites**: `workflow_deep_research_survey.md` Phase 1-3 or an equivalent base of verified facts
 - **Related Skills**: `antigravity_cli.md`, voice-lora rewrite skill, `external_prose_lint.md`, `bestpractice_external_prose.md`, GPT Image generation skill
-- **Last Updated**: 2026-11-18
+- **Last Updated**: 2026-11-27
 
 ## Goal
 
@@ -130,7 +130,7 @@ The following are real failures that have occurred in practice:
 - **Meta sentences about the author's workflow appearing in prose (2026-10-26)**: Examples like `本次讨论由 2026 年 10 月 16 日生效的新版隐私政策触发` or `在查看……后发现`; readers do not need to know the author's working process.
 - **Non-Argon main thread rewriting body prose itself (2026-10-26)**: When a non-Argon host's main thread rewrote the Chinese body text directly from author feedback, the author rated the quality poorly and the draft was abandoned. Current drafting and rewriting use Neon (via `agy --print` from non-Neon hosts, or directly when the host is already Antigravity running Neon without nested CLI calls).
 - **Voice rewrite fact drift and reintroduced banned words (2026-10-26)**: Previously reversed a migration direction (`AI Mode的格式可能会迁移到Gemini` became `Gemini的东西挪到搜索`), changed `先后上线` to `同时上线`, changed March's `当时` to `目前`, changed `可以用来` to `也会被用来`, changed `目前不用于` to `将不会被用于`, changed `高亮回答` to `加粗答案`, and truncated link anchor text (see the workspace voice rewrite overlay for earlier examples); it also lengthens sentences and reintroduces banned words like `这意味着` and `很稳` as well as dashes, so lint and cold read must run on the final draft after voice rewrite.
-- **Pillow default MEDIANCUT quantization wiping out illustration semantic colors (2026-11-14)**: Quantizing a GPT Image output to 8-16 pixel-art colors with Pillow's default `Image.Quantize.MEDIANCUT` partitions bins by pixel area; because the `#F6F2E7` cream background occupies >80% of the canvas, 7 of 10 palette slots went to shades of beige and gray, washing out minority accents (`#6B7FE8` blue, `#E8A33D` amber, `#C6574A` red) into gray-white or merging red and amber into muddy brown. Always snap pixels in RGB space to an explicit semantic palette (base semantic colors plus 1-2 lightness steps = 10-14 colors) and visually verify after quantization that every semantic accent hue survived intact.
+- **No Pillow color quantization post-processing on illustrations (2026-11-14 MEDIANCUT failure; fully deprecated 2026-11-27 after 30-pair review)**: Both `Image.Quantize.MEDIANCUT` and explicit 8-16 color palette nearest-neighbor snapping introduce Voronoi-boundary speckling on flat fills (13/30 degraded, 8/30 visibly color-shifted) and non-integer `NEAREST` downscaling degrades small CJK/text strokes, while unquantized sRGB WebP (`q=85-90`) averages ~54 KB (well under 200 KB). Control pixel style and palette in the generation prompt only; never run local color quantization.
 - **Thesis repeating recent articles (2026-10-25)**: Writing the same argument three times within six months causes reader fatigue.
 - **The author's own corrected belief used as the hook (2026-10-26)**: An opening like "we thought X, it turns out Y" only works for readers who shared the author's misconception, so the threshold test exceeds two preconditions. Put the author's correction in the body as a turn, in two or three sentences; switch the entry point to the reader's own question.
 - **AGY permission blocks and hanging processes (2026-10-25)**: Passing `--dangerously-skip-permissions` gets blocked by the permission classifier; use an inline prompt with `--mode plan` instead. The process may hang without exiting after writing stdout, so read `stdout.json` directly instead of waiting for process exit.
@@ -138,7 +138,7 @@ The following are real failures that have occurred in practice:
 
 ## Illustrations
 
-Include 2-3 images for long articles (at least 1 for short articles under 2,000 characters), generated or redrawn with GPT Image (default `gpt-image-2.6-sunburst`), compressed to JPG/WebP with the long edge around 1024px and each file under 200KB, referenced via relative paths, with a complete claim sentence as the alt text.
+Include 2-3 images for long articles (at least 1 for short articles under 2,000 characters), generated or redrawn with GPT Image (default `gpt-image-2.6-sunburst`), converted directly to sRGB WebP (keep native `<=1536px` or `LANCZOS` downscale to `1024-1536px`, each file under 200KB, no color quantization), referenced via relative paths, with a complete claim sentence as the alt text.
 
 ### Pre-Generation Decisions and Visual Spec
 
@@ -151,14 +151,13 @@ When no site-specific visual spec applies, enforce the following default spec an
 - **Composition (pick one of three)**: Comparison panels (A vs B), transmission chain (3-5 causal nodes), or layered overview (hierarchical system).
 - **Semantic palette**: Cream background `#F6F2E7`, structure `#6B7FE8` (line art `#8298FF`), value/money `#E8A33D`, negative signal `#C6574A` (line art `#C26B5A`, used at most once), line and text `#2E3442` (line art `#3A4150`). Assign colors by semantic role, not by looks: amber goes only to money, value, or cost objects, at most one group per figure; when ordinary objects need to be distinguished, use lightness steps of the structure color.
 - **Rendering tier (pick one of two, do not mix within the same article)**: **Pixel tier is the mandatory default**, used for mechanism metaphors and conceptual comparisons; **line-art tier** is used only when labeling exact data, protocols, or policies.
-- **Hard tier definitions**: The pixel tier uses only 8-16 solid colors across the entire image, flat color fills, hard-cut edges, and no anti-aliasing, gradients, soft shadows, specular highlights, glowing rounded corners, or 3D bevels; the line-art tier uses single-color or two-color monoline strokes with exact text and callouts, and no gradients or shadows.
+- **Hard tier definitions**: The pixel tier keeps a pixel-art visual language (flat color fills, stepped hard edges, restrained palette, and no gradients, soft shadows, specular highlights, glowing rounded corners, or 3D bevels); the line-art tier uses single-color or two-color monoline strokes with exact text and callouts, and no gradients or shadows.
 - **Prompt and layout skeleton constraints**: Pixel-tier prompts must explicitly include `pixel art, flat fills, 8-16 colors, hard edges, no anti-aliasing, no gradients, no soft shadows, no glossy highlights`; the terms `editorial illustration`, `cinematic`, `modern vector`, `soft shadow`, `gradient`, `glossy`, `3D`, and `isometric` are forbidden. Matplotlib or SVG may only be used to draw a flat layout skeleton (no gradients, shadows, or anti-aliasing), and the final file must be regenerated or redrawn by GPT Image.
 
-Run this four-step acceptance check immediately after generation and redraw if any check fails:
-1. Snap pixel-tier colors in Pillow to an explicit 8-16 color semantic palette (never use the default `MEDIANCUT`, which partitions by pixel area and lets the >80% cream background swallow minority accents like `#6B7FE8`, `#E8A33D`, and `#C6574A`), and visually confirm that blue, amber, and red accents have not washed out to gray or muddy brown.
-2. Zoom to 200% and verify that color-block boundaries are hard-cut with no grayscale transitions or blurry edges.
-3. Verify there are no soft drop shadows, highlights, or gradients.
-4. Confirm the generation prompt includes the required pixel-tier keywords and none of the forbidden terms.
+After generation, convert the original directly to sRGB WebP (`quality=85-90, method=6`; keep native `<=1536px` or `LANCZOS` downscale to `1024-1536px`, `<200 KB`; never quantize colors or use `NEAREST` downscaling) and run three acceptance checks (redraw with an updated prompt on failure):
+1. Inspect at 100% reading size: verify crisp text with no garbled glyphs, accurate semantic colors (blue/amber/red), and a clean `#F6F2E7` cream background.
+2. Verify there are no soft drop shadows, glossy highlights, gradients, or 3D bevels, and that the pixel-art visual language holds.
+3. Confirm the generation prompt includes the required pixel-tier keywords and none of the forbidden terms.
 
 ## Output and Delivery
 
