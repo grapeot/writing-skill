@@ -57,6 +57,10 @@ All acceptance criteria are evaluated on the final `article.md` file. The main t
 5. **Voice Rewrite Completed**
    - The final draft has been processed through voice rewrite, and every `kept_original` paragraph has been reviewed.
    - (Optional) Record the AI-flavor score reported by `voice-lora compare`.
+6. **Illustration Visual QC Passed**
+   - After each illustration is generated and converted to final sRGB WebP (`< 200 KB`), **the invoking agent must inspect the final deliverable file using an image-reading tool** (or delegate to an independent visual sub-agent); never skip visual inspection just because the CLI printed `Saved`.
+   - Verify five hard gates per image, redrawing with an updated prompt if any fails: (1) pixel-art visual language holds (unless line-art tier is explicitly chosen), with no drift into modern editorial/flat vector style; (2) `#F6F2E7` cream background and semantic colors (blue/amber/red) are accurate with no speckling or color drift; (3) no soft drop shadows, glossy highlights, gradients, or 3D bevels; (4) all CJK text and numbers are crisp and error-free; (5) the final file is `.webp` under `200 KB`, and the generation prompt includes required pixel-tier keywords and zero forbidden terms.
+   - Report filename, file size, and per-image QC results upon delivery; skipping visual inspection counts as a gate failure.
 
 ## How to Fix Failures (Including Order Constraints)
 
