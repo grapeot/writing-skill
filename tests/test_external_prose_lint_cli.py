@@ -383,3 +383,14 @@ def test_passive_parallelism_allows_active_voice_and_single_passive() -> None:
     by_id = {c.id: c for c in report.checks}
     assert by_id["passive_parallelism"].count == 0
     assert by_id["passive_parallelism"].has_finding is False
+
+
+def test_banned_word_flags_ruler_metaphors() -> None:
+    text = "先立一把尺子，再立尺子去量这套系统。\n"
+    report = cli.scan_text(text)
+    by_id = {c.id: c for c in report.checks}
+    assert by_id["banned_word"].count == 2
+    assert by_id["banned_word"].hard is True
+    matched = [h.text for h in by_id["banned_word"].hits]
+    assert any("[立一把尺子]" in m for m in matched)
+    assert any("[立尺子]" in m for m in matched)
