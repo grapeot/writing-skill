@@ -47,7 +47,7 @@ python -m writing_skill.external_prose_lint_cli path/to/article.md --fail-on nev
 | `meta_preamble` | 具体来说/接下来我们看… | HARD |
 | `not_x_but_y` | 不是…，而是… | HARD |
 | `when_clause` | 当…时 / 在…的时候 翻译腔从句 | HARD |
-| `banned_word` | 稳定禁词表（长出来/结构性/拆解/值得*/击穿/赋能/叙事弧线/奠定基础/三刀/第一刀/三次切割/站不住/站得住/撞上两堵墙/两堵墙/沦为摆设/无人问津/僵尸项目/生死线/铁律…） | HARD |
+| `banned_word` | 稳定禁词表（长出来/结构性/拆解/值得*/击穿/赋能/叙事弧线/奠定基础/立一把尺子/立尺子/尺子/三刀/第一刀/三次切割/站不住/站得住/撞上两堵墙/两堵墙/沦为摆设/无人问津/僵尸项目/生死线/铁律/账本/暗账/直白…） | HARD |
 | `single_sentence_paragraph` | 汉字≥20 的单句自然段 | REVIEW |
 | `english_density` | 单个 prose 段落英文词 >20（链接 URL 不计） | REVIEW |
 | `repeated_url` | 同一 URL 全文出现 >2 次（同一来源只在首次出现给嵌入链接，文末不设来源清单） | REVIEW |
